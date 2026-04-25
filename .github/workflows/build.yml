@@ -1,0 +1,139 @@
+name: Build Game Booster
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Create project
+        run: |
+          mkdir -p app/src/main/java/com/booster/app
+          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/values
+
+          echo "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }" > settings.gradle
+          echo "dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }" >> settings.gradle
+          echo "rootProject.name='Booster'" >> settings.gradle
+          echo "include ':app'" >> settings.gradle
+
+          echo "plugins { id 'com.android.application' version '8.5.2' apply false }" > build.gradle
+
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' }
+          android {
+            namespace 'com.booster.app'
+            compileSdk 35
+            defaultConfig {
+              applicationId 'com.booster.app'
+              minSdk 26
+              targetSdk 35
+              versionCode 1
+              versionName "1.0"
+            }
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <application
+              android:label="Game Booster"
+              android:theme="@style/AppTheme">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/res/values/styles.xml <<'EOF'
+          <resources>
+            <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+              <item name="android:windowBackground">#121212</item>
+            </style>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/layout/activity_main.xml <<'EOF'
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:background="#121212"
+            android:padding="20dp"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <TextView
+              android:text="GAME BOOSTER"
+              android:textColor="#FFFFFF"
+              android:textSize="26sp"
+              android:layout_marginBottom="30dp"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"/>
+
+            <Button
+              android:id="@+id/boost"
+              android:text="BOOST MODE"
+              android:textSize="20sp"
+              android:backgroundTint="#00C853"
+              android:textColor="#FFFFFF"
+              android:layout_width="match_parent"
+              android:layout_height="60dp"/>
+
+            <TextView
+              android:id="@+id/status"
+              android:text="Статус: выкл"
+              android:textColor="#AAAAAA"
+              android:layout_marginTop="20dp"
+              android:layout_width="wrap_content"
+              android:layout_height="wrap_content"/>
+
+          </LinearLayout>
+          EOF
+
+          cat > app/src/main/java/com/booster/app/MainActivity.java <<'EOF'
+          package com.booster.app;
+
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.view.WindowManager;
+          import android.widget.Button;
+          import android.widget.TextView;
+
+          public class MainActivity extends Activity {
+            protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              setContentView(R.layout.activity_main);
+
+              getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+
+              Button btn = findViewById(R.id.boost);
+              TextView status = findViewById(R.id.status);
+
+              btn.setOnClickListener(v -> {
+                status.setText("Статус: BOOST АКТИВЕН");
+              });
+            }
+          }
+          EOF
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Build APK
+        run: gradle assembleDebug
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BoosterAPK
+          path: app/build/outputs/apk/debug/*.apk
